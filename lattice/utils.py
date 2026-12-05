@@ -3,7 +3,6 @@ import json
 import os
 import shutil
 import subprocess
-import tempfile
 from functools import lru_cache
 from pathlib import Path
 
@@ -27,7 +26,11 @@ DEFAULT_ML_PACKAGES = [
     "requests",
     "pytorch-lightning",
     "torch-geometric",
+    "tabulate",
+    "pyarrow",
 ]
+
+BUNDLED_SKILLS_DIR = Path(__file__).parent / "skills"
 
 SETUP_STATE_FILE = ".setup_state.json"
 
@@ -76,65 +79,41 @@ def _write_state(sandbox_path: Path, state: dict) -> None:
     (sandbox_path / SETUP_STATE_FILE).write_text(json.dumps(state, indent=2), encoding="utf-8")
 
 
-def download_scientific_skills(
-    target_dir: str | Path | None = None,
-    github_repo: str = "K-Dense-AI/scientific-agent-skills",
-    source_path: str = "scientific-skills",
-    branch: str = "main",
-) -> int:
+def install_skills(target_dir: str | Path | None = None) -> int:
     """
-    Download all directories from the scientific-skills folder in the GitHub repository
-    and place them in the target directory using git clone.
+    Copy the skills bundled in `lattice/skills/` into the sandbox so the experts
+    can use them. No network access is needed.
 
-    Args:
-        target_dir: Local directory to save the skills to (default: sandbox/.claude/skills)
-        github_repo: GitHub repository in format "owner/repo"
-        source_path: Path within the repo to download from
-        branch: Git branch to download from
+    To add your own skills, drop a folder with a SKILL.md into `lattice/skills/`
+    (or point LATTICE_EXTRA_SKILLS at another folder of skill folders).
 
     Returns:
-        The number of skills copied.
+        The number of skills installed.
     """
     target_path = Path(target_dir) if target_dir else get_sandbox_dir() / ".claude" / "skills"
     target_path.mkdir(parents=True, exist_ok=True)
 
-    with tempfile.TemporaryDirectory() as temp_dir:
-        temp_path = Path(temp_dir)
-        repo_url = f"https://github.com/{github_repo}.git"
+    sources = [BUNDLED_SKILLS_DIR]
+    extra = os.getenv("LATTICE_EXTRA_SKILLS")
+    if extra:
+        sources.append(Path(extra).expanduser())
 
-        try:
-            # Clone the repository with depth 1 for faster download
-            print("Cloning Scientific Agent Skills repository (this may take a moment)...")
-            subprocess.run(
-                ["git", "clone", "--depth", "1", "--branch", branch, repo_url, str(temp_path)],
-                check=True,
-                capture_output=True,
-                text=True,
-            )
-        except FileNotFoundError:
-            print("Error: 'git' command not found. Please install git.")
-            raise
-        except subprocess.CalledProcessError as e:
-            print(f"Error cloning repository: {e.stderr}")
-            raise
-
-        source_dir = temp_path / source_path
-        if not source_dir.exists():
-            raise FileNotFoundError(f"Source path '{source_path}' not found in repository")
-
-        print(f"\nCopying skills to {target_path}...")
-        skill_count = 0
-        for skill_dir in sorted(source_dir.iterdir()):
-            if skill_dir.is_dir():
-                dest_dir = target_path / skill_dir.name
-                if dest_dir.exists():
-                    shutil.rmtree(dest_dir)
-                shutil.copytree(skill_dir, dest_dir)
+    count = 0
+    for source in sources:
+        if not source.is_dir():
+            print(f"Warning: skills folder not found: {source}")
+            continue
+        for skill_dir in sorted(source.iterdir()):
+            if skill_dir.is_dir() and (skill_dir / "SKILL.md").is_file():
+                dest = target_path / skill_dir.name
+                if dest.exists():
+                    shutil.rmtree(dest)
+                shutil.copytree(skill_dir, dest, ignore=shutil.ignore_patterns("__pycache__"))
                 print(f"  [+] {skill_dir.name}")
-                skill_count += 1
+                count += 1
 
-        print(f"\nSuccessfully downloaded {skill_count} scientific agent skills to {target_path}")
-        return skill_count
+    print(f"\nInstalled {count} skills to {target_path}")
+    return count
 
 
 def setup_uv_environment(
@@ -204,7 +183,7 @@ def copy_env_file() -> None:
 
 def setup_sandbox(refresh: bool = False, ml_packages: list[str] | None = None) -> bool:
     """
-    Set up the sandbox directory with scientific skills and a uv environment.
+    Set up the sandbox directory with the bundled skills and a uv environment.
 
     Steps that already completed successfully are skipped on later runs, so
     restarting the agent is fast. Pass refresh=True to redo everything.
@@ -220,10 +199,10 @@ def setup_sandbox(refresh: bool = False, ml_packages: list[str] | None = None) -
 
     skills_dir = sandbox_path / ".claude" / "skills"
     if state.get("skills_installed") and skills_dir.is_dir():
-        print("\n[=] Scientific agent skills already installed (use --refresh to update)")
+        print("\n[=] Skills already installed (use --refresh to reinstall)")
     else:
-        print("\nSetting up scientific agent skills...")
-        state["skills_count"] = download_scientific_skills(target_dir=skills_dir)
+        print("\nInstalling skills...")
+        state["skills_count"] = install_skills(target_dir=skills_dir)
         state["skills_installed"] = True
         _write_state(sandbox_path, state)
 
@@ -241,6 +220,6 @@ def setup_sandbox(refresh: bool = False, ml_packages: list[str] | None = None) -
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Set up the Lattice sandbox.")
-    parser.add_argument("--refresh", action="store_true", help="Re-download skills and reinstall packages")
+    parser.add_argument("--refresh", action="store_true", help="Reinstall skills and ML packages")
     args = parser.parse_args()
     setup_sandbox(refresh=args.refresh)

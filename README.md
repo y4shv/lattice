@@ -17,6 +17,7 @@ you ──► coordinator (Google ADK + LiteLLM, any model)
 | `lattice/tools.py` | `delegate_task`, `list_sandbox_files`, `read_sandbox_file` |
 | `lattice/prompts.yaml` | Coordinator prompt and the shared rules every expert follows |
 | `lattice/experts.yaml` | The expert roster; add an entry to add an expert |
+| `lattice/skills/` | Skills the experts use: `check-resources`, `profile-data`, `log-experiment`, `evaluate-model` |
 | `lattice/utils.py` | Sandbox setup (skills, Python environment) and config loading |
 | `launch.py` | One-command launcher |
 | `tests/` | Unit tests that run without the heavy dependencies |
@@ -37,6 +38,10 @@ you ──► coordinator (Google ADK + LiteLLM, any model)
 - **Logs:** every delegation writes a full log to `sandbox/logs/delegations/`.
 - **Errors:** a failure inside an expert comes back as an `error` result instead of stopping the coordinator.
 
+## Skills
+
+Skills are folders with a `SKILL.md` that experts load when relevant. The four in `lattice/skills/` are copied into `sandbox/.claude/skills/` at setup, with no network access. To add one, create `lattice/skills/<name>/SKILL.md` (with `name` and `description` front matter) and run `python launch.py --refresh`.
+
 ## Prerequisites
 
 - Python 3.13 or newer
@@ -54,10 +59,10 @@ python launch.py
 
 Then open **http://localhost:8000** and choose `lattice` under "Select an agent". Everything the agents produce lands in `sandbox/`. Put any datasets or scripts you want them to use there as well.
 
-`launch.py` sets up the sandbox on first run and skips finished steps afterwards:
+`launch.py` copies the bundled skills into the sandbox and creates its Python environment on first run and skips finished steps afterwards:
 
 ```bash
-python launch.py --refresh      # re-download skills and reinstall ML packages
+python launch.py --refresh      # reinstall skills and ML packages
 python launch.py --skip-setup   # start the web UI without touching the sandbox
 python launch.py --port 8080    # use another port
 ```
@@ -74,6 +79,7 @@ AGENT_MODEL="openrouter/openai/gpt-5.5"   # model for the coordinator
 EXPERT_MODEL="claude-sonnet-5-5"   # optional: model for the experts
 DELEGATE_MAX_TURNS=50              # optional: turn limit per delegation
 LATTICE_SANDBOX=/path/to/sandbox   # optional: use a different sandbox folder
+LATTICE_EXTRA_SKILLS=/path/to/dir  # optional: extra folder of skills to install
 ```
 
 The `.env` file is copied into the sandbox so experts can use the same keys.

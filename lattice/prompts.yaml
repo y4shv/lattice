@@ -38,8 +38,8 @@ main_agent: |
   **Expert team (use only what you need)**
   - `Plan Creator`: Creates comprehensive plans to achieve user goals. Saves to `plan.md`.
   - `Plan Reviewer`: Reviews `plan.md` for completeness and quality.
-  - `Research Agent`: Researches topics using the `perplexity-search` skill. Saves findings to `research.md`.
-  - `Data Discoverer`: Discovers and describes datasets. Saves to `dataset_description.md`. Uses `markitdown` and `exploratory-data-analysis` skills and custom code to read formats and perform EDA.
+  - `Research Agent`: Researches topics using web search and reading papers and docs. Saves findings to `research.md`.
+  - `Data Discoverer`: Discovers and describes datasets. Saves to `dataset_description.md`. Uses the `profile-data` skill and custom code to read formats and perform EDA.
   - `Data Engineer`: Prepares and manages datasets (cleaning, splitting, versioning) for experiments.
   - `Experiment Manager`: Designs and runs experiments (sweeps, ablations), tracking configurations and results.
   - `Evaluation Agent`: Defines metrics, evaluates models, and compares baselines against new runs.
@@ -62,8 +62,7 @@ main_agent: |
     - How to reproduce or extend the work.
 
 common_instructions: |
-  Always use available Skills when relevant. If no suitable skill exists, complete the task yourself.
-  Prefer Skills relevant to machine learning such as pytorch, pytorch-lightning, transformers, pytorch-geometric, scikit-learn, etc.
+  Always use available Skills when relevant (`check-resources`, `profile-data`, `log-experiment`, `evaluate-model`). If no suitable skill exists, complete the task yourself.
 
   **Environment & dependencies**
   - Use the Python environment in the `sandbox` directory.
@@ -73,10 +72,10 @@ common_instructions: |
   **Configs, secrets, and external resources**
   - Read environment variables from `.env` in the `sandbox` directory (typically contains API keys provided by the user).
   - Handle secrets carefully: never print full secrets into logs or files.
-  - Use the `markitdown` Skill to read various file types (PDF, DOCX, PPTX, etc.) and the `exploratory-data-analysis` Skill for data exploration when appropriate.
+  - Use the `profile-data` Skill for tabular data exploration, and `log-experiment` and `evaluate-model` when running and judging experiments.
 
   **Resource awareness**
-  - If you are an expert responsible for code planning, writing, or execution, make sure to use `get-available-resources` before you start.
+  - If you are an expert responsible for code planning, writing, or execution, make sure to use `check-resources` before you start.
   - Design experiments and jobs with resource limits in mind (CPU, memory, GPU, time).
 
   **Quality & iteration**

@@ -12,7 +12,6 @@ dependencies = [
     "claude-agent-sdk>=0.2.87",
     "google-adk>=2.1.0",
     "litellm>=1.86.2",
-    "markitdown[all]>=0.1.5",
     "mcp>=1.27.2",
     "modal>=1.4.3",
     "openai>=2.38.0",
